@@ -244,22 +244,23 @@ const Music = (() => {
   let enabled = true, vol = 0.35, mul = 1, running = false;
   try { const m = JSON.parse(localStorage.getItem("bedtime:music") || "null"); if (m) { enabled = !!m.on; vol = +m.vol; } } catch (e) {}
   const CHORDS = [
-    [146.83, 220.00, 277.18, 369.99],
-    [123.47, 185.00, 220.00, 293.66],
-    [98.00, 146.83, 185.00, 246.94],
-    [110.00, 164.81, 220.00, 277.18]
+    [293.66, 440.00, 554.37, 739.99],
+    [246.94, 369.99, 440.00, 587.33],
+    [196.00, 293.66, 369.99, 493.88],
+    [220.00, 329.63, 440.00, 554.37]
   ];
   const save = () => { try { localStorage.setItem("bedtime:music", JSON.stringify({ on: enabled, vol })); } catch (e) {} };
   function ensure(){
     if (ctx) return true;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
-    bus = ctx.createBiquadFilter(); bus.type = "lowpass"; bus.frequency.value = 950; bus.Q.value = 0.4;
+    bus = ctx.createBiquadFilter(); bus.type = "lowpass"; bus.frequency.value = 2200; bus.Q.value = 0.4;
     const delay = ctx.createDelay(1); delay.delayTime.value = 0.42;
     const fb = ctx.createGain(); fb.gain.value = 0.38;
-    const dlp = ctx.createBiquadFilter(); dlp.type = "lowpass"; dlp.frequency.value = 1400;
+    const dlp = ctx.createBiquadFilter(); dlp.type = "lowpass"; dlp.frequency.value = 2600;
     bus.connect(master); bus.connect(delay); delay.connect(dlp); dlp.connect(fb); fb.connect(delay); dlp.connect(master);
     const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     let b0 = 0, b1 = 0, b2 = 0;
@@ -267,13 +268,13 @@ const Music = (() => {
     const noise = ctx.createBufferSource(); noise.buffer = buf; noise.loop = true;
     const nhp = ctx.createBiquadFilter(); nhp.type = "highpass"; nhp.frequency.value = 400;
     const nlp = ctx.createBiquadFilter(); nlp.type = "lowpass"; nlp.frequency.value = 2500;
-    const ng = ctx.createGain(); ng.gain.value = 0.05;
+    const ng = ctx.createGain(); ng.gain.value = 0.09;
     noise.connect(nhp); nhp.connect(nlp); nlp.connect(ng); ng.connect(master); noise.start();
     return true;
   }
   function chord(){
     const now = ctx.currentTime, notes = CHORDS[chordI++ % CHORDS.length];
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.09, now + 6); g.connect(bus);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.14, now + 6); g.connect(bus);
     const oscs = [];
     notes.forEach((f, k) => {
       [["sine", 0, 0.6], ["triangle", 4, 0.25]].forEach(([type, det, amp]) => {
@@ -299,7 +300,7 @@ const Music = (() => {
       running = true;
       if (!enabled || !ensure()) return;
       clearTimeout(sleepT);
-      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      if (ctx.state !== "running") ctx.resume().catch(() => {});
       if (!chordTimer) { chord(); chordTimer = setInterval(chord, 14000); }
       apply(2.5);
     },
